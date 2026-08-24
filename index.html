@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Peyzaj Saha Takip</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+    }
+
+    header {
+      background: #1f7a3f;
+      color: white;
+      padding: 15px;
+      text-align: center;
+      font-size: 21px;
+      font-weight: bold;
+    }
+
+    #map {
+      width: 100%;
+      height: calc(100vh - 58px);
+    }
+
+    .location-button {
+      position: absolute;
+      z-index: 1000;
+      top: 70px;
+      right: 10px;
+      background: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 15px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  🌳 Peyzaj Saha Takip
+</header>
+
+<button class="location-button" onclick="goToLocation()">
+  📍 Saha Konumuna Git
+</button>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+  // Saha konumu
+  const sahaLat = 40.7417812;
+  const sahaLng = 29.9854097;
+
+  // Haritayı saha konumunda başlat
+  const map = L.map('map').setView(
+    [sahaLat, sahaLng],
+    18
+  );
+
+  // Normal harita
+  const normalMap = L.tileLayer(
+    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {
+      maxZoom: 22,
+      attribution: '&copy; OpenStreetMap contributors'
+    }
+  );
+
+  // Uydu haritası
+  const satelliteMap = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {
+      maxZoom: 22,
+      attribution: 'Esri'
+    }
+  );
+
+  // Başlangıçta uydu haritası
+  satelliteMap.addTo(map);
+
+  // Harita katmanları
+  const layers = {
+    "🛰️ Uydu": satelliteMap,
+    "🗺️ Normal Harita": normalMap
+  };
+
+  L.control.layers(layers).addTo(map);
+
+  // Saha konum işareti
+  const sahaMarker = L.marker(
+    [sahaLat, sahaLng]
+  ).addTo(map);
+
+  sahaMarker.bindPopup(
+    "<b>🌳 Peyzaj Saha</b><br>" +
+    "Saha başlangıç konumu<br><br>" +
+    "Koordinat:<br>" +
+    sahaLat + ", " + sahaLng
+  ).openPopup();
+
+  // Saha alanı
+  L.circle(
+    [sahaLat, sahaLng],
+    {
+      radius: 50,
+      color: "#1f7a3f",
+      fillOpacity: 0.15
+    }
+  ).addTo(map);
+
+  // Konuma git
+  function goToLocation() {
+    map.setView(
+      [sahaLat, sahaLng],
+      18
+    );
+
+    sahaMarker.openPopup();
+  }
+
+</script>
+
+</body>
+</html>
