@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#126b3a">
+<title>Peyzaj Saha Takip</title>
+
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
+
+<style>
+:root{--green:#126b3a;--green2:#1d8a4b;--blue:#1769d1;--red:#c62828;--bg:#f3f5f7;--card:#fff;--text:#17201b;--muted:#69756e}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text)}
+body{overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column}
+header{height:58px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;z-index:20;box-shadow:0 2px 10px #0003}
+.brand{font-size:18px;font-weight:800;white-space:nowrap}.header-actions{display:flex;gap:6px}
+.hbtn{border:0;background:#ffffff20;color:#fff;border-radius:9px;padding:8px 10px;font-size:15px}
+#map{position:relative;flex:1;min-height:0}
+#map canvas{outline:none}
+.topbar{position:absolute;top:10px;left:10px;right:10px;z-index:10;display:flex;gap:7px;align-items:flex-start;flex-wrap:wrap}
+.tool{border:0;border-radius:10px;background:#fff;padding:10px 12px;box-shadow:0 2px 9px #0004;font-weight:700;color:#233;font-size:14px}
+.tool.green{background:var(--green);color:#fff}.tool.blue{background:var(--blue);color:#fff}.tool.red{background:var(--red);color:#fff}
+.tool.small{padding:9px 10px}
+.map-panel{position:absolute;z-index:9;right:10px;top:104px;display:flex;flex-direction:column;gap:6px}
+.round{width:43px;height:43px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 9px #0004;font-size:19px}
+#compass{transform-origin:center;transition:transform .15s}
+.bottom-sheet{position:absolute;z-index:12;left:10px;right:10px;bottom:10px;max-height:48%;background:#fff;border-radius:16px;box-shadow:0 5px 24px #0005;overflow:auto}
+.sheet-head{padding:12px 14px;border-bottom:1px solid #e7ebe8;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;z-index:2}
+.sheet-title{font-size:16px;font-weight:800}.close{border:0;background:#eef1ef;border-radius:8px;padding:7px 10px}
+.sheet-body{padding:12px 14px}
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#f2f6f3;border-radius:10px;padding:9px}.stat b{display:block;font-size:16px}.stat span{font-size:11px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}.mini{border:1px solid #e2e8e4;border-radius:10px;padding:10px;background:#fff}.mini b{display:block}.mini small{color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+input,select,textarea{width:100%;border:1px solid #cfd8d2;border-radius:9px;padding:10px;font:inherit;background:#fff}
+textarea{min-height:80px;resize:vertical}.field{margin:8px 0}.field label{display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:#4b5750}
+.primary{border:0;background:var(--green);color:#fff;border-radius:9px;padding:11px 13px;font-weight:800}.secondary{border:0;background:#eaf0ec;border-radius:9px;padding:11px 13px;font-weight:700}
+.danger{border:0;background:#feecec;color:#a21e1e;border-radius:9px;padding:9px 11px;font-weight:700}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:10px}.item{border:1px solid #e0e6e2;border-radius:10px;padding:10px;background:#fff}.item-head{display:flex;justify-content:space-between;gap:8px}.badge{display:inline-block;border-radius:99px;padding:4px 8px;background:#e9f3ec;color:#17603a;font-size:11px;font-weight:800}.muted{color:var(--muted);font-size:12px}
+.modal{position:fixed;inset:0;background:#0007;z-index:50;display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}.modal-card{background:#fff;width:100%;max-width:720px;max-height:92vh;border-radius:18px 18px 0 0;overflow:auto;padding-bottom:env(safe-area-inset-bottom)}
+.modal-head{padding:14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e5e9e6;position:sticky;top:0;background:#fff;z-index:2}
+.modal-title{font-size:18px;font-weight:900}.modal-body{padding:14px}
+.tabs{display:flex;gap:6px;overflow:auto;padding-bottom:8px}.tab{border:0;background:#edf1ee;border-radius:9px;padding:9px 11px;white-space:nowrap;font-weight:700}.tab.active{background:var(--green);color:#fff}
+.hidden{display:none!important}
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.photo-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+#toast{position:fixed;z-index:100;left:50%;bottom:24px;transform:translateX(-50%);background:#16231b;color:#fff;padding:10px 14px;border-radius:10px;display:none;max-width:90%;box-shadow:0 3px 15px #0005}
+#toast.show{display:block}
+@media(min-width:760px){.bottom-sheet{left:18px;right:auto;width:430px}.modal{align-items:center}.modal-card{width:min(680px,94vw);border-radius:18px}.cards{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+
+<body>
+<div id="app">
+<header>
+  <div class="brand">🌳 Peyzaj Saha Takip</div>
+  <div class="header-actions">
+    <button class="hbtn" onclick="openDataModal()">💾</button>
+    <button class="hbtn" onclick="openSettings()">⚙️</button>
+  </div>
+</header>
+
+<div id="map">
+  <div class="topbar">
+    <button class="tool" onclick="setSatellite()">🛰️ Uydu</button>
+    <button class="tool" onclick="setStreet()">🗺️ Harita</button>
+    <button class="tool green" onclick="startParcel()">📐 Yeni Parsel</button>
+    <button class="tool blue hidden" id="finishBtn" onclick="finishParcel()">✓ Bitir</button>
+    <button class="tool red hidden" id="cancelBtn" onclick="cancelParcel()">✕ İptal</button>
+    <button class="tool" onclick="locateUser()">📍 GPS</button>
+  </div>
+
+  <div class="map-panel">
+    <button class="round" onclick="zoomIn()">＋</button>
+    <button class="round" onclick="zoomOut()">−</button>
+    <button class="round" id="compass" onclick="resetNorth()">🧭</button>
+  </div>
+
+  <div class="bottom-sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">📋 Saha Özeti</div>
+      <button class="close" onclick="toggleSheet()">⌃</button>
+    </div>
+    <div class="sheet-body" id="dashboard"></div>
+  </div>
+</div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <div class="modal-head"><div class="modal-title" id="modalTitle"></div><button class="close" onclick="closeModal()">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const CENTER=[29.9854097,40.7417812];
+const KEY='pst_v3';
+let db={parcels:[],people:[],tasks:[],settings:{satellite:true}};
+let map, satelliteLayer, streetLayer, activeLayer;
+let parcelMode=false, draft=[], draftSource=null, draftMarkers=[];
+let selectedParcelId=null, currentTab='overview';
+
+function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x) db=Object.assign(db,x)}catch(e){}}
+function saveDB(){localStorage.setItem(KEY,JSON.stringify(db)); renderDashboard(); renderParcels();}
+function uid(p='id'){return p+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+function toast(s){const t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+function fmtDate(v){return v?new Date(v).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'}):'-'}
+function fmtM2(n){return new Intl.NumberFormat('tr-TR',{maximumFractionDigits:0}).format(n||0)+' m²'}
+function fmtHa(n){return ((n||0)/10000).toLocaleString('tr-TR',{maximumFractionDigits:2})+' ha'}
+
+function init(){
+ loadDB();
+ const satellite={
+  type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+  tileSize:256,attribution:'Esri World Imagery',maxzoom:22
+ };
+ const street={
+  type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+  tileSize:256,attribution:'© OpenStreetMap contributors',maxzoom:19
+ };
+ map=new maplibregl.Map({
+  container:'map',
+  center:CENTER,zoom:17.8,bearing:0,pitch:0,
+  maxZoom:22,
+  style:{version:8,sources:{satellite,street},layers:[
+   {id:'satellite',type:'raster',source:'satellite',layout:{visibility:'visible'}},
+   {id:'street',type:'raster',source:'street',layout:{visibility:'none'}}
+  ]},
+  touchPitch:true,
+  dragRotate:true,
+  touchZoomRotate:true
+ });
+ map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-right');
+ map.on('rotate',()=>{document.getElementById('compass').style.transform=`rotate(${-map.getBearing()}deg)`});
+ map.on('load',()=>{renderDashboard();renderParcels();loadPeople();});
+ map.on('click',e=>{
+  if(parcelMode){addDraftPoint([e.lngLat.lng,e.lngLat.lat]);return}
+  const f=map.queryRenderedFeatures(e.point,{layers:db.parcels.map(p=>'parcel-'+p.id).filter(id=>map.getLayer(id))});
+  if(f.length){openParcel(f[0].properties.id)}
+ });
+}
+function setSatellite(){map.setLayoutProperty('satellite','visibility','visible');map.setLayoutProperty('street','visibility','none');db.settings.satellite=true;saveDB();toast('Uydu görünümü açıldı')}
+function setStreet(){map.setLayoutProperty('satellite','visibility','none');map.setLayoutProperty('street','visibility','visible');db.settings.satellite=false;saveDB();toast('Normal harita açıldı')}
+function zoomIn(){map.zoomIn({duration:250})} function zoomOut(){map.zoomOut({duration:250})}
+function resetNorth(){map.easeTo({bearing:0,pitch:0,duration:350})}
+function locateUser(){
+ if(!navigator.geolocation)return toast('GPS bu cihazda kullanılamıyor');
+ navigator.geolocation.getCurrentPosition(pos=>{
+  map.flyTo({center:[pos.coords.longitude,pos.coords.latitude],zoom:19,duration:900});
+  new maplibregl.Marker({color:'#1769d1'}).setLngLat([pos.coords.longitude,pos.coords.latitude]).setPopup(new maplibregl.Popup().setText('📍 Benim konumum')).addTo(map).togglePopup();
+ },()=>toast('Konum izni verilmedi veya konum alınamadı'),{enableHighAccuracy:true,timeout:10000});
+}
+
+function startParcel(){
+ if(parcelMode)return;
+ parcelMode=true;draft=[];draftMarkers=[];
+ document.getElementById('finishBtn').classList.remove('hidden');document.getElementById('cancelBtn').classList.remove('hidden');
+ toast('Parsel köşelerine sırayla dokun');
+}
+function addDraftPoint(c){
+ draft.push(c);
+ const m=new maplibregl.Marker({color:'#1769d1'}).setLngLat(c).addTo(map);draftMarkers.push(m);
+ if(!draftSource){
+  map.addSource('draft',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:draft}}});
+  map.addLayer({id:'draft-line',type:'line',source:'draft',paint:{'line-color':'#1769d1','line-width':3}});
+ }else map.getSource('draft').setData({type:'Feature',geometry:{type:'LineString',coordinates:draft}});
+}
+function finishParcel(){
+ if(draft.length<3)return toast('En az 3 köşe seçmelisin');
+ const ring=[...draft,draft[0]];
+ const feature={type:'Feature',geometry:{type:'Polygon',coordinates:[ring]}};
+ const area=turf.area(feature);
+ const p={id:uid('parcel'),name:'Parsel '+String(db.parcels.length+1).padStart(3,'0'),area,points:ring,createdAt:new Date().toISOString(),trees:[],tasks:[],notes:'',photos:[]};
+ db.parcels.push(p);saveDB();removeDraft();addParcelLayer(p);openParcel(p.id);toast(p.name+' kaydedildi');
+}
+function cancelParcel(){removeDraft();toast('Çizim iptal edildi')}
+function removeDraft(){
+ parcelMode=false;draft=[];
+ draftMarkers.forEach(m=>m.remove());draftMarkers=[];
+ if(map.getLayer('draft-line'))map.removeLayer('draft-line');if(map.getSource('draft'))map.removeSource('draft');
+ document.getElementById('finishBtn').classList.add('hidden');document.getElementById('cancelBtn').classList.add('hidden');
+}
+function addParcelLayer(p){
+ const sourceId='src-'+p.id,fill='parcel-'+p.id,line='line-'+p.id;
+ if(map.getLayer(fill))map.removeLayer(fill);if(map.getLayer(line))map.removeLayer(line);if(map.getSource(sourceId))map.removeSource(sourceId);
+ map.addSource(sourceId,{type:'geojson',data:{type:'Feature',properties:{id:p.id,name:p.name},geometry:{type:'Polygon',coordinates:[p.points]}}});
+ map.addLayer({id:fill,type:'fill',source:sourceId,paint:{'fill-color':'#1d8a4b','fill-opacity':0.25}});
+ map.addLayer({id:line,type:'line',source:sourceId,paint:{'line-color':'#0d6b38','line-width':3}});
+}
+function renderParcels(){if(!map||!map.loaded())return;db.parcels.forEach(addParcelLayer)}
+
+function openParcel(id){
+ const p=db.parcels.find(x=>x.id===id);if(!p)return;selectedParcelId=id;
+ map.fitBounds(p.points.reduce((b,c)=>b.extend(c),new maplibregl.LngLatBounds(p.points[0],p.points[0])),{padding:80,maxZoom:19,duration:500});
+ currentTab='overview';
+ openModal(p.name,parcelHTML(p));
+}
+function parcelHTML(p){
+ const treeCount=p.trees.reduce((a,t)=>a+(+t.qty||0),0);
+ return `<div class="statgrid">
+  <div class="stat"><b>${fmtM2(p.area)}</b><span>Alan</span></div>
+  <div class="stat"><b>${fmtHa(p.area)}</b><span>Hektar</span></div>
+  <div class="stat"><b>${treeCount}</b><span>Toplam ağaç</span></div>
+ </div>
+ <div class="tabs" style="margin-top:12px">
+  ${['overview','trees','tasks','notes'].map((x,i)=>`<button class="tab ${currentTab===x?'active':''}" onclick="parcelTab('${x}')">${['📋 Genel','🌳 Ağaçlar','🛠️ İşler','📝 Notlar'][i]}</button>`).join('')}
+ </div>
+ <div id="parcelTabContent">${parcelTabContent(p,currentTab)}</div>`;
+}
+function parcelTab(tab){currentTab=tab;const p=db.parcels.find(x=>x.id===selectedParcelId);document.getElementById('modalBody').innerHTML=parcelHTML(p)}
+function parcelTabContent(p,tab){
+ if(tab==='overview')return `<div class="cards">
+  <div class="mini"><b>📐 ${p.name}</b><small>Oluşturuldu: ${fmtDate(p.createdAt)}</small></div>
+  <div class="mini"><b>📏 Çevre</b><small>${Math.round(turf.length(turf.lineString(p.points.map(c=>c))))} km</small></div>
+  <div class="mini"><b>📍 Köşe</b><small>${p.points.length-1} nokta</small></div>
+ </div>
+ <div class="field"><label>Parsel açıklaması</label><textarea id="parcelNotes">${esc(p.notes||'')}</textarea></div>
+ <button class="primary" onclick="saveParcelNotes()">Açıklamayı kaydet</button>
+ <button class="danger" style="margin-top:8px" onclick="deleteParcel('${p.id}')">Parseli sil</button>`;
+ if(tab==='trees')return `<button class="primary" onclick="treeForm()">＋ Ağaç ekle</button><div class="list">${p.trees.length?p.trees.map((t,i)=>`<div class="item"><div class="item-head"><b>🌳 ${esc(t.name)}</b><span class="badge">${t.qty} adet</span></div><div class="muted">${esc(t.species||'')} ${t.plantDate?'• '+esc(t.plantDate):''}</div><div>${esc(t.description||'')}</div><button class="danger" style="margin-top:7px" onclick="deleteTree(${i})">Sil</button></div>`).join(''):'<div class="muted">Henüz ağaç kaydı yok.</div>'}</div>`;
+ if(tab==='tasks')return `<button class="primary" onclick="taskForm()">＋ İş kaydı ekle</button><div class="list">${p.tasks.length?p.tasks.slice().reverse().map((t,i)=>`<div class="item"><div class="item-head"><b>${esc(t.type)}</b><span class="badge">${esc(t.person||'Personel yok')}</span></div><div class="muted">${fmtDate(t.date)} • ${t.amount?esc(t.amount):''}</div><div>${esc(t.description||'')}</div><button class="danger" style="margin-top:7px" onclick="deleteTask(${p.tasks.length-1-i})">Sil</button></div>`).join(''):'<div class="muted">Henüz iş kaydı yok.</div>'}</div>`;
+ return `<div class="field"><label>Notlar</label><textarea id="parcelNotes">${esc(p.notes||'')}</textarea></div><button class="primary" onclick="saveParcelNotes()">Kaydet</button>`;
+}
+function saveParcelNotes(){const p=db.parcels.find(x=>x.id===selectedParcelId);p.notes=document.getElementById('parcelNotes').value;saveDB();toast('Parsel güncellendi')}
+function treeForm(){
+ const p=db.parcels.find(x=>x.id===selectedParcelId);
+ document.getElementById('modalBody').innerHTML=`<div class="field"><label>Ağaç adı</label><input id="tName" placeholder="Çınar"></div>
+ <div class="field"><label>Tür / bilimsel ad</label><input id="tSpecies" placeholder="Platanus orientalis"></div>
+ <div class="field"><label>Adet</label><input id="tQty" type="number" min="1" value="1"></div>
+ <div class="field"><label>Dikim tarihi</label><input id="tDate" type="date"></div>
+ <div class="field"><label>Boy / çap</label><input id="tSize" placeholder="Örn. 3 m / 8 cm"></div>
+ <div class="field"><label>Durum</label><select id="tStatus"><option>Sağlıklı</option><option>Bakım gerekli</option><option>Hastalıklı</option><option>Kurumuş</option></select></div>
+ <div class="field"><label>Açıklama</label><textarea id="tDesc"></textarea></div>
+ <button class="primary" onclick="saveTree()">🌳 Kaydet</button>`;
+}
+function saveTree(){const p=db.parcels.find(x=>x.id===selectedParcelId);p.trees.push({name:val('tName'),species:val('tSpecies'),qty:+val('tQty')||1,plantDate:val('tDate'),size:val('tSize'),status:val('tStatus'),description:val('tDesc')});saveDB();openParcel(p.id);toast('Ağaç envanteri kaydedildi')}
+function deleteTree(i){const p=db.parcels.find(x=>x.id===selectedParcelId);p.trees.splice(i,1);saveDB();openParcel(p.id)}
+function taskForm(){
+ document.getElementById('modalBody').innerHTML=`<div class="field"><label>İş türü</label><select id="wType"><option>Budama</option><option>Gübreleme</option><option>Sulama</option><option>Dikim</option><option>Çim biçme</option><option>Ot temizliği</option><option>İlaçlama</option><option>Toprak işlemesi</option><option>Sulama sistemi bakımı</option><option>Diğer</option></select></div>
+ <div class="field"><label>Personel</label><input id="wPerson" list="peopleList" placeholder="Ad soyad"><datalist id="peopleList">${db.people.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist></div>
+ <div class="field"><label>Tarih / saat</label><input id="wDate" type="datetime-local" value="${new Date().toISOString().slice(0,16)}"></div>
+ <div class="field"><label>Miktar / süre</label><input id="wAmount" placeholder="Örn. 25 kg, 2 saat, 30 adet"></div>
+ <div class="field"><label>Ürün / gübre / malzeme</label><input id="wMaterial" placeholder="Örn. 20-20-20"></div>
+ <div class="field"><label>Açıklama</label><textarea id="wDesc"></textarea></div>
+ <button class="primary" onclick="saveTask()">🛠️ İş kaydını kaydet</button>`;
+}
+function saveTask(){const p=db.parcels.find(x=>x.id===selectedParcelId);const person=val('wPerson');if(person&&!db.people.some(x=>x.name===person))db.people.push({id:uid('person'),name:person});p.tasks.push({type:val('wType'),person,date:val('wDate'),amount:val('wAmount'),material:val('wMaterial'),description:val('wDesc')});saveDB();openParcel(p.id);toast('İş kaydı kaydedildi')}
+function deleteTask(i){const p=db.parcels.find(x=>x.id===selectedParcelId);p.tasks.splice(i,1);saveDB();openParcel(p.id)}
+function val(id){return document.getElementById(id)?.value?.trim()||''}
+function deleteParcel(id){if(!confirm('Bu parsel ve bağlı kayıtlar silinsin mi?'))return;db.parcels=db.parcels.filter(p=>p.id!==id);saveDB();if(map.getLayer('parcel-'+id))map.removeLayer('parcel-'+id);if(map.getLayer('line-'+id))map.removeLayer('line-'+id);if(map.getSource('src-'+id))map.removeSource('src-'+id);closeModal();toast('Parsel silindi')}
+
+function renderDashboard(){
+ const area=db.parcels.reduce((a,p)=>a+p.area,0),trees=db.parcels.reduce((a,p)=>a+p.trees.reduce((x,t)=>x+(+t.qty||0),0),0),tasks=db.parcels.reduce((a,p)=>a+p.tasks.length,0);
+ document.getElementById('dashboard').innerHTML=`<div class="statgrid"><div class="stat"><b>${db.parcels.length}</b><span>Parsel</span></div><div class="stat"><b>${fmtM2(area)}</b><span>Toplam alan</span></div><div class="stat"><b>${trees}</b><span>Ağaç</span></div></div>
+ <div class="cards"><button class="secondary" onclick="openSearch()">🔎 Ara</button><button class="secondary" onclick="openPeople()">👷 Personel</button><button class="secondary" onclick="openReports()">📊 Rapor</button><button class="secondary" onclick="openDataModal()">💾 Veri</button></div>
+ <div class="muted" style="margin-top:10px">Toplam iş kaydı: ${tasks} • Haritayı iki parmakla döndürebilir, yakınlaştırabilir ve eğebilirsiniz.</div>
+ <div class="list">${db.parcels.slice().reverse().map(p=>`<div class="item" onclick="openParcel('${p.id}')"><div class="item-head"><b>📐 ${esc(p.name)}</b><span class="badge">${fmtM2(p.area)}</span></div><div class="muted">🌳 ${p.trees.reduce((a,t)=>a+(+t.qty||0),0)} ağaç • 🛠️ ${p.tasks.length} iş</div></div>`).join('')}</div>`;
+}
+function renderParcels(){renderDashboard()}
+
+function openSearch(){openModal('🔎 Arama',`<div class="field"><input id="searchInput" placeholder="Parsel, ağaç, personel veya iş ara..." oninput="doSearch()"></div><div id="searchResults" class="list"></div>`)}
+function doSearch(){const q=val('searchInput').toLowerCase();const out=[];db.parcels.forEach(p=>{if(p.name.toLowerCase().includes(q))out.push(`<div class="item" onclick="openParcel('${p.id}')">📐 <b>${esc(p.name)}</b> — ${fmtM2(p.area)}</div>`);p.trees.forEach(t=>{if((t.name+' '+t.species+' '+t.description).toLowerCase().includes(q))out.push(`<div class="item" onclick="openParcel('${p.id}')">🌳 ${esc(t.name)} — ${esc(p.name)}</div>`)});p.tasks.forEach(t=>{if((t.type+' '+t.person+' '+t.material+' '+t.description).toLowerCase().includes(q))out.push(`<div class="item" onclick="openParcel('${p.id}')">🛠️ ${esc(t.type)} — ${esc(t.person)} — ${esc(p.name)}</div>`)});});document.getElementById('searchResults').innerHTML=out.length?out.join(''):'<div class="muted">Sonuç bulunamadı.</div>'}
+function openPeople(){openModal('👷 Personel',`<div class="field"><input id="newPerson" placeholder="Personel adı soyadı"></div><button class="primary" onclick="addPerson()">＋ Personel ekle</button><div class="list">${db.people.map(p=>`<div class="item"><b>${esc(p.name)}</b></div>`).join('')}</div>`)}
+function addPerson(){const n=val('newPerson');if(!n)return;db.people.push({id:uid('person'),name:n});saveDB();openPeople();toast('Personel eklendi')}
+function openReports(){
+ const rows=[];db.parcels.forEach(p=>p.tasks.forEach(t=>rows.push({...t,parcel:p.name})));
+ const html=`<div class="statgrid"><div class="stat"><b>${db.parcels.length}</b><span>Parsel</span></div><div class="stat"><b>${db.parcels.reduce((a,p)=>a+p.trees.reduce((x,t)=>x+(+t.qty||0),0),0)}</b><span>Ağaç</span></div><div class="stat"><b>${rows.length}</b><span>İş</span></div></div><div class="list">${rows.slice().reverse().map(r=>`<div class="item"><div class="item-head"><b>${esc(r.type)}</b><span class="badge">${esc(r.parcel)}</span></div><div class="muted">${fmtDate(r.date)} • ${esc(r.person||'-')}</div><div>${esc(r.material||'')} ${esc(r.amount||'')}</div><div>${esc(r.description||'')}</div></div>`).join('')}</div><button class="primary" style="margin-top:10px" onclick="downloadReport()">📥 JSON rapor indir</button>`;
+ openModal('📊 Raporlar',html)
+}
+function downloadReport(){const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='peyzaj-saha-raporu.json';a.click();URL.revokeObjectURL(a.href)}
+function openDataModal(){openModal('💾 Veri Yönetimi',`<p class="muted">Kayıtlar bu cihazın tarayıcısında tutulur. Düzenli yedek almak için dışa aktarabilirsin.</p><button class="primary" onclick="downloadReport()">📥 Verileri dışa aktar</button><div class="field"><label>JSON yedeğini geri yükle</label><input id="importFile" type="file" accept=".json,application/json" onchange="importData(event)"></div><button class="danger" onclick="clearData()">Tüm verileri sil</button>`)}
+function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{db=JSON.parse(r.result);saveDB();closeModal();toast('Yedek geri yüklendi');location.reload()}catch(_){toast('Geçersiz JSON')}};r.readAsText(f)}
+function clearData(){if(confirm('Tüm parsel, ağaç ve iş kayıtları silinsin mi?')){localStorage.removeItem(KEY);location.reload()}}
+function openSettings(){openModal('⚙️ Ayarlar',`<div class="item"><b>Başlangıç konumu</b><div class="muted">40.7417812, 29.9854097</div></div><div class="item" style="margin-top:8px"><b>Harita hareketi</b><div class="muted">İki parmakla yakınlaştır/döndür • Kuzey oku ile sıfırla</div></div><div class="item" style="margin-top:8px"><b>Veri saklama</b><div class="muted">Parsel ve iş kayıtları bu cihazdaki tarayıcıda saklanır.</div></div>`)}
+function toggleSheet(){const s=document.querySelector('.bottom-sheet');s.style.display=s.style.display==='none'?'block':'none'}
+function openModal(title,body){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modal').classList.add('open')}
+function closeModal(){document.getElementById('modal').classList.remove('open')}
+window.addEventListener('load',init);
+</script>
+</body>
+</html>
